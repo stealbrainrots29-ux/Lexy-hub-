@@ -1,0 +1,193 @@
+local player = game.Players.LocalPlayer
+local runService = game:GetService("RunService")
+local coreGui = game:GetService("CoreGui")
+local userInputService = game:GetService("UserInputService")
+local camera = workspace.CurrentCamera
+
+-- Limpiar versiones anteriores
+if coreGui:FindFirstChild("LexyHub_Ultimate") then coreGui.LexyHub_Ultimate:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "LexyHub_Ultimate"
+ScreenGui.Parent = coreGui
+ScreenGui.ResetOnSpawn = false
+
+-- Botón Flotante "L"
+local OpenBtn = Instance.new("TextButton", ScreenGui)
+OpenBtn.Size = UDim2.new(0, 50, 0, 50)
+OpenBtn.Position = UDim2.new(0.02, 0, 0.4, 0)
+OpenBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+OpenBtn.Text = "L"
+OpenBtn.TextColor3 = Color3.fromRGB(0, 180, 255)
+OpenBtn.Font = Enum.Font.GothamBlack
+OpenBtn.TextSize = 25
+OpenBtn.Draggable = true 
+
+Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(1, 0)
+local btnStroke = Instance.new("UIStroke", OpenBtn)
+btnStroke.Color = Color3.fromRGB(0, 180, 255)
+btnStroke.Thickness = 2
+
+-- Ventana Principal
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+MainFrame.Position = UDim2.new(0.3, 0, 0.3, 0)
+MainFrame.Size = UDim2.new(0, 400, 0, 350) -- Aumentado un poco el tamaño para los nuevos botones
+MainFrame.Visible = true
+MainFrame.Active = true
+
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+local mainStroke = Instance.new("UIStroke", MainFrame)
+mainStroke.Color = Color3.fromRGB(0, 180, 255)
+mainStroke.Thickness = 1.5
+
+-- Sistema de Arrastre
+local dragging, dragInput, dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true; dragStart = input.Position; startPos = MainFrame.Position
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+    end
+end)
+userInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Barra Lateral
+local SideBar = Instance.new("Frame", MainFrame)
+SideBar.Size = UDim2.new(0, 120, 1, 0)
+SideBar.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+SideBar.BorderSizePixel = 0
+Instance.new("UICorner", SideBar).CornerRadius = UDim.new(0, 10)
+
+local SideTitle = Instance.new("TextLabel", SideBar)
+SideTitle.Size = UDim2.new(1, 0, 0, 40); SideTitle.Text = "LEXY HUB"; SideTitle.TextColor3 = Color3.fromRGB(0, 180, 255)
+SideTitle.Font = Enum.Font.GothamBlack; SideTitle.TextSize = 16; SideTitle.BackgroundTransparency = 1
+
+-- Contenedor de Opciones
+local Content = Instance.new("ScrollingFrame", MainFrame)
+Content.Position = UDim2.new(0, 130, 0, 10)
+Content.Size = UDim2.new(1, -140, 1, -20)
+Content.BackgroundTransparency = 1
+Content.ScrollBarThickness = 0
+Instance.new("UIListLayout", Content).Padding = UDim.new(0, 8)
+
+-- Variables de Estado
+local savedPos = nil
+local savedPosCelestial = nil
+local sActive, infJumpActive, nActive, gActive = false, false, false, false
+
+-- Lógica Salto Infinito
+userInputService.JumpRequest:Connect(function()
+    if infJumpActive then
+        local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- Constructor de Toggles y Botones
+local function createToggle(name, callback)
+    local btn = Instance.new("TextButton", Content)
+    btn.Size = UDim2.new(1, 0, 0, 35); btn.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    btn.Text = "  " .. name; btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    btn.Font = Enum.Font.GothamBold; btn.TextSize = 12; btn.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local bstroke = Instance.new("UIStroke", btn); bstroke.Color = Color3.fromRGB(40, 40, 40)
+    
+    local active = false
+    btn.MouseButton1Click:Connect(function()
+        active = not active
+        bstroke.Color = active and Color3.fromRGB(0, 180, 255) or Color3.fromRGB(40, 40, 40)
+        btn.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(200, 200, 200)
+        callback(active)
+    end)
+end
+
+local function createSimpleButton(name, callback)
+    local btn = Instance.new("TextButton", Content)
+    btn.Size = UDim2.new(1, 0, 0, 35); btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.Text = "  " .. name; btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.GothamBold; btn.TextSize = 11; btn.TextXAlignment = Enum.TextXAlignment.Left
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseButton1Click:Connect(callback)
+end
+
+-- MENÚ DE OPCIONES
+createToggle("ULTRA SPEED (+35%)", function(v) sActive = v end)
+createToggle("INFINITE JUMP", function(v) infJumpActive = v end)
+createToggle("NOCLIP", function(v) nActive = v end)
+createToggle("GOD MODE (OLAS)", function(v) 
+    gActive = v 
+    if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+        player.Character:FindFirstChildOfClass("Humanoid").Name = v and "SafeHum" or "Humanoid"
+    end
+end)
+
+-- SECCIÓN DE TELEPORT NORMAL
+createSimpleButton("📌 GUARDAR POSICIÓN", function()
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        savedPos = player.Character.HumanoidRootPart.CFrame
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Lexy Hub", Text = "Posición Guardada!", Duration = 2})
+    end
+end)
+
+createSimpleButton("⚡ TELEPORT (TP)", function()
+    if savedPos and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.CFrame = savedPos
+    else
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Lexy Hub", Text = "No hay posición guardada!", Duration = 2})
+    end
+end)
+
+-- SECCIÓN CELESTIAL
+createSimpleButton("✨ GUARDAR POSICIÓN CELESTIAL", function()
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        savedPosCelestial = player.Character.HumanoidRootPart.CFrame
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Lexy Hub", Text = "¡Posición Celestial Guardada!", Duration = 2})
+    end
+end)
+
+createSimpleButton("🌀 TP A CELESTIAL", function()
+    if savedPosCelestial and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        player.Character.HumanoidRootPart.CFrame = savedPosCelestial
+    else
+        game:GetService("StarterGui"):SetCore("SendNotification", {Title = "Lexy Hub", Text = "¡No hay posición celestial!", Duration = 2})
+    end
+end)
+
+OpenBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+
+-- BUCLE DE CONTROL
+runService.RenderStepped:Connect(function()
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    
+    if hum and hrp then
+        -- God Mode
+        if gActive then
+            hum.Health = 100
+            for _, p in pairs(char:GetChildren()) do if p:IsA("BasePart") then p.CanTouch = false end end
+        else
+            for _, p in pairs(char:GetChildren()) do if p:IsA("BasePart") then p.CanTouch = true end end
+        end
+
+        -- Speed
+        if sActive then 
+            hum.WalkSpeed = 400 
+            char:TranslateBy(hum.MoveDirection * 1.62) 
+        else 
+            hum.WalkSpeed = 16 
+        end
+
+        -- Noclip
+        if nActive then
+            for _, v in pairs(char:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
+        end
+    end
+end)
